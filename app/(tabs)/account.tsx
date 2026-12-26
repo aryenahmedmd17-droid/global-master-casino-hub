@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useRouter } from "expo-router";
 
 import { BrandMark, DemoBadge, Icon, PrimaryButton, ScreenHeader, SecondaryButton } from "@/components/lucky-ui";
@@ -9,22 +10,43 @@ import { useVirtualWallet, VIRTUAL_ENVIRONMENTS } from "@/lib/virtual-wallet";
 
 export default function AccountScreen() {
   const router = useRouter();
-  const { environment, setEnvironment } = useVirtualWallet();
+  const { environment, setEnvironment, roundsPlayed, roundsWon, resetEnvironment } = useVirtualWallet();
   const [signedIn, setSignedIn] = useState(false);
   const [email, setEmail] = useState("demo@mastercasino.test");
   const [notice, setNotice] = useState("");
+  const [guestName, setGuestName] = useState("Guest player");
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [motionEnabled, setMotionEnabled] = useState(true);
+  useEffect(() => {
+    AsyncStorage.getItem("gmch.guest-profile").then((saved) => {
+      if (saved) {
+        try {
+          const profile = JSON.parse(saved) as { name?: string };
+          if (profile.name) setGuestName(profile.name);
+        } catch {}
+      }
+    });
+  }, []);
   useEffect(() => {
     if (typeof window === "undefined") return;
     const params = new URL(window.location.href).searchParams;
     if (params.get("guest") === "1") {
       setSignedIn(true);
+      setGuestName(params.get("name")?.trim() || "Guest player");
       setEmail(params.get("name")?.trim() || "Guest player");
     }
   }, []);
+  const enterGuestProfile = async () => {
+    const name = guestName.trim() || "Guest player";
+    setGuestName(name);
+    setEmail(name);
+    await AsyncStorage.setItem("gmch.guest-profile", JSON.stringify({ name }));
+    setSignedIn(true);
+  };
   return <ScreenContainer containerClassName="bg-[#080A12]" safeAreaClassName="bg-[#080A12]" edges={["top", "left", "right"]}><ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
     <ScreenHeader eyebrow="Member space" title="Profile" right={<DemoBadge small />} />
-    {signedIn ? <View style={styles.profileCard}><View style={styles.profileTop}><View style={styles.profileAvatar}><Text style={styles.profileInitial}>G</Text></View><View style={styles.profileCopy}><Text style={styles.profileName}>Guest player</Text><Text style={styles.profileEmail}>{email}</Text></View><View style={styles.verified}><Icon name="checkmark" size={14} color={COLORS.mint} /></View></View><View style={styles.profileDivider} /><View style={styles.profileStats}><View><Text style={styles.statValue}>18</Text><Text style={styles.statLabel}>Rounds played</Text></View><View><Text style={styles.statValue}>1,000</Text><Text style={styles.statLabel}>Games cataloged</Text></View><View><Text style={styles.statValue}>Virtual</Text><Text style={styles.statLabel}>Wallet</Text></View></View></View> : <View style={styles.loginCard}><View style={styles.loginMark}><BrandMark /></View><Text style={styles.loginTitle}>Enter the demo arena</Text><Text style={styles.loginDetail}>No signup needed. Enter as a guest and play with fictional virtual points.</Text><Text style={styles.fieldLabel}>Guest display name or email</Text><View style={styles.inputWrap}><Icon name="mail-outline" size={18} color={COLORS.dim} /><TextInput value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" style={styles.input} /></View><PrimaryButton label="Play as guest" icon="arrow-forward" onPress={() => setSignedIn(true)} /><Text style={styles.formHint}>No real account, payment or age verification is connected.</Text></View>}
-    <Text style={styles.sectionLabel}>HUB TOOLS</Text><View style={styles.menuCard}><MenuRow icon="shield-checkmark-outline" title="Safety & fair play" detail="Virtual points only" onPress={() => setNotice("No cash value, no wagering, no payouts. This is a UI sandbox.")} /><MenuRow icon="settings-outline" title="App preferences" detail="Motion, sound and display" onPress={() => setNotice("Preference controls are represented in this demo build.")} /><MenuRow icon="speedometer-outline" title="Admin preview" detail="Demo admin · mock review only" onPress={() => router.push("/admin" as never)} /></View>
+    {signedIn ? <View style={styles.profileCard}><View style={styles.profileTop}><View style={styles.profileAvatar}><Text style={styles.profileInitial}>{guestName.slice(0, 1).toUpperCase()}</Text></View><View style={styles.profileCopy}><Text style={styles.profileName}>{guestName}</Text><Text style={styles.profileEmail}>{email}</Text></View><View style={styles.verified}><Icon name="checkmark" size={14} color={COLORS.mint} /></View></View><View style={styles.profileDivider} /><View style={styles.profileStats}><View><Text style={styles.statValue}>{roundsPlayed}</Text><Text style={styles.statLabel}>Rounds played</Text></View><View><Text style={styles.statValue}>{roundsWon}</Text><Text style={styles.statLabel}>Virtual wins</Text></View><View><Text style={styles.statValue}>1,000</Text><Text style={styles.statLabel}>Games cataloged</Text></View></View></View> : <View style={styles.loginCard}><View style={styles.loginMark}><BrandMark /></View><Text style={styles.loginTitle}>Enter the demo arena</Text><Text style={styles.loginDetail}>No signup needed. Enter as a guest and play with fictional virtual points.</Text><Text style={styles.fieldLabel}>Guest display name</Text><View style={styles.inputWrap}><Icon name="person-outline" size={18} color={COLORS.dim} /><TextInput value={guestName} onChangeText={setGuestName} autoCapitalize="words" style={styles.input} /></View><PrimaryButton label="Play as guest" icon="arrow-forward" onPress={enterGuestProfile} /><Text style={styles.formHint}>No real account, payment or age verification is connected.</Text></View>}
+    <Text style={styles.sectionLabel}>HUB TOOLS</Text><View style={styles.menuCard}><MenuRow icon="shield-checkmark-outline" title="Safety & fair play" detail="Virtual points only" onPress={() => setNotice("No cash value, no wagering, no payouts. This is a UI sandbox.")} /><MenuRow icon={soundEnabled ? "volume-high-outline" : "volume-mute-outline"} title="Game sounds" detail={soundEnabled ? "On" : "Off"} onPress={() => { setSoundEnabled((current) => !current); setNotice("Game sound preference updated."); }} /><MenuRow icon={motionEnabled ? "sparkles-outline" : "pause-outline"} title="Round animations" detail={motionEnabled ? "On" : "Off"} onPress={() => { setMotionEnabled((current) => !current); setNotice("Round animation preference updated."); }} /><MenuRow icon="refresh-outline" title="Reset virtual environment" detail="Restore 1,000 VP and clear round stats" onPress={() => { resetEnvironment(); setNotice("Current demo environment reset to 1,000 VP."); }} /><MenuRow icon="speedometer-outline" title="Admin preview" detail="Demo admin · mock review only" onPress={() => router.push("/admin" as never)} /></View>
     <Text style={styles.sectionLabel}>DEMO ENVIRONMENTS</Text>
     <View style={styles.environmentCard}>{VIRTUAL_ENVIRONMENTS.map((item) => { const active = environment === item.id; return <Pressable key={item.id} onPress={() => { setEnvironment(item.id); setNotice(`${item.label} activated — this profile has a separate virtual balance.`); }} style={[styles.environmentRow, active && styles.environmentRowActive]}><View style={styles.environmentIcon}><Icon name={active ? "checkmark-circle" : "layers-outline"} size={18} color={active ? COLORS.mint : COLORS.violetSoft} /></View><View style={styles.menuCopy}><Text style={styles.menuTitle}>{item.label}</Text><Text style={styles.menuDetail}>{item.detail}</Text></View>{active ? <Text style={styles.activeText}>ACTIVE</Text> : null}</Pressable>; })}</View>
     {notice ? <View style={styles.noticeCard}><Icon name="information-circle-outline" size={17} color={COLORS.violetSoft} /><Text style={styles.noticeText}>{notice}</Text></View> : null}

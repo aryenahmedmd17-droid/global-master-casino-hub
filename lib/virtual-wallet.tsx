@@ -25,11 +25,14 @@ type WalletContextValue = {
   points: number;
   activity: VirtualActivity[];
   ready: boolean;
+  roundsPlayed: number;
+  roundsWon: number;
   environment: VirtualEnvironment;
   setEnvironment: (environment: VirtualEnvironment) => void;
   playRound: (category: CasinoCategory, stake: number) => RoundResult | null;
   addVirtualPoints: (amount: number, label?: string) => void;
   claimDailyReward: () => Promise<boolean>;
+  resetEnvironment: () => void;
 };
 
 export type VirtualEnvironment = "local" | "beta" | "user";
@@ -53,6 +56,8 @@ const WalletContext = createContext<WalletContextValue | null>(null);
 export function VirtualWalletProvider({ children }: { children: ReactNode }) {
   const [points, setPoints] = useState(DEFAULT_POINTS);
   const [activity, setActivity] = useState<VirtualActivity[]>(initialActivity);
+  const [roundsPlayed, setRoundsPlayed] = useState(0);
+  const [roundsWon, setRoundsWon] = useState(0);
   const [ready, setReady] = useState(false);
   const [environment, setEnvironmentState] = useState<VirtualEnvironment>("local");
 
@@ -78,13 +83,19 @@ export function VirtualWalletProvider({ children }: { children: ReactNode }) {
           const parsed = JSON.parse(saved) as { points?: number; activity?: VirtualActivity[] };
           setPoints(typeof parsed.points === "number" && parsed.points >= 0 ? parsed.points : DEFAULT_POINTS);
           setActivity(Array.isArray(parsed.activity) ? parsed.activity : initialActivity);
+          setRoundsPlayed(typeof (parsed as { roundsPlayed?: number }).roundsPlayed === "number" ? (parsed as { roundsPlayed: number }).roundsPlayed : 0);
+          setRoundsWon(typeof (parsed as { roundsWon?: number }).roundsWon === "number" ? (parsed as { roundsWon: number }).roundsWon : 0);
         } catch {
           setPoints(DEFAULT_POINTS);
           setActivity(initialActivity);
+          setRoundsPlayed(0);
+          setRoundsWon(0);
         }
       } else {
         setPoints(DEFAULT_POINTS);
         setActivity(initialActivity);
+        setRoundsPlayed(0);
+        setRoundsWon(0);
       }
     });
   }, [environment, ready]);
@@ -92,8 +103,8 @@ export function VirtualWalletProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!ready) return;
     AsyncStorage.setItem(ENVIRONMENT_KEY, environment).catch(() => {});
-    AsyncStorage.setItem(walletStorageKey(environment), JSON.stringify({ points, activity })).catch(() => {});
-  }, [activity, environment, points, ready]);
+    AsyncStorage.setItem(walletStorageKey(environment), JSON.stringify({ points, activity, roundsPlayed, roundsWon })).catch(() => {});
+  }, [activity, environment, points, ready, roundsPlayed, roundsWon]);
 
   const setEnvironment = useCallback((next: VirtualEnvironment) => {
     if (next === environment) return;
@@ -140,6 +151,8 @@ export function VirtualWalletProvider({ children }: { children: ReactNode }) {
     const payout = won ? Math.floor(stake * multiplier) : 0;
     const net = won ? payout - stake : -stake;
     setPoints(points - stake + payout);
+    setRoundsPlayed((current) => current + 1);
+    if (won) setRoundsWon((current) => current + 1);
     setActivity((currentActivity) => [{
       id: `round-${Date.now()}-${Math.random()}`,
       label: `${category[0].toUpperCase()}${category.slice(1)} virtual round`,
@@ -151,7 +164,14 @@ export function VirtualWalletProvider({ children }: { children: ReactNode }) {
     return { won, stake, payout, net, multiplier, label: won ? "Virtual win" : "Virtual loss" };
   }, [points]);
 
-  const value = useMemo(() => ({ points, activity, ready, environment, setEnvironment, playRound, addVirtualPoints, claimDailyReward }), [points, activity, ready, environment, setEnvironment, playRound, addVirtualPoints, claimDailyReward]);
+  const resetEnvironment = useCallback(() => {
+    setPoints(DEFAULT_POINTS);
+    setActivity(initialActivity);
+    setRoundsPlayed(0);
+    setRoundsWon(0);
+  }, []);
+
+  const value = useMemo(() => ({ points, activity, ready, roundsPlayed, roundsWon, environment, setEnvironment, playRound, addVirtualPoints, claimDailyReward, resetEnvironment }), [points, activity, ready, roundsPlayed, roundsWon, environment, setEnvironment, playRound, addVirtualPoints, claimDailyReward, resetEnvironment]);
   return <WalletContext.Provider value={value}>{children}</WalletContext.Provider>;
 }
 
