@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
 
@@ -13,6 +13,14 @@ export default function AccountScreen() {
   const [signedIn, setSignedIn] = useState(false);
   const [email, setEmail] = useState("demo@mastercasino.test");
   const [notice, setNotice] = useState("");
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URL(window.location.href).searchParams;
+    if (params.get("guest") === "1") {
+      setSignedIn(true);
+      setEmail(params.get("name")?.trim() || "Guest player");
+    }
+  }, []);
   return <ScreenContainer containerClassName="bg-[#080A12]" safeAreaClassName="bg-[#080A12]" edges={["top", "left", "right"]}><ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
     <ScreenHeader eyebrow="Member space" title="Profile" right={<DemoBadge small />} />
     {signedIn ? <View style={styles.profileCard}><View style={styles.profileTop}><View style={styles.profileAvatar}><Text style={styles.profileInitial}>G</Text></View><View style={styles.profileCopy}><Text style={styles.profileName}>Guest player</Text><Text style={styles.profileEmail}>{email}</Text></View><View style={styles.verified}><Icon name="checkmark" size={14} color={COLORS.mint} /></View></View><View style={styles.profileDivider} /><View style={styles.profileStats}><View><Text style={styles.statValue}>18</Text><Text style={styles.statLabel}>Rounds played</Text></View><View><Text style={styles.statValue}>1,000</Text><Text style={styles.statLabel}>Games cataloged</Text></View><View><Text style={styles.statValue}>Virtual</Text><Text style={styles.statLabel}>Wallet</Text></View></View></View> : <View style={styles.loginCard}><View style={styles.loginMark}><BrandMark /></View><Text style={styles.loginTitle}>Enter the demo arena</Text><Text style={styles.loginDetail}>No signup needed. Enter as a guest and play with fictional virtual points.</Text><Text style={styles.fieldLabel}>Guest display name or email</Text><View style={styles.inputWrap}><Icon name="mail-outline" size={18} color={COLORS.dim} /><TextInput value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" style={styles.input} /></View><PrimaryButton label="Play as guest" icon="arrow-forward" onPress={() => setSignedIn(true)} /><Text style={styles.formHint}>No real account, payment or age verification is connected.</Text></View>}

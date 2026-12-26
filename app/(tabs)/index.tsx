@@ -1,4 +1,5 @@
 import { useRouter } from "expo-router";
+import { useEffect } from "react";
 import { ImageBackground, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { BrandMark, DemoBadge, GameTile, Icon, PointsCard, SafetyBanner, ScreenHeader, SectionHeader } from "@/components/lucky-ui";
@@ -9,6 +10,13 @@ import { ScreenContainer } from "@/components/screen-container";
 export default function HomeScreen() {
   const router = useRouter();
   const { points } = useVirtualWallet();
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URL(window.location.href).searchParams;
+    if (params.get("guest") === "1") {
+      router.replace("/(tabs)/games");
+    }
+  }, [router]);
   return (
     <ScreenContainer containerClassName="bg-[#080A12]" safeAreaClassName="bg-[#080A12]" edges={["top", "left", "right"]}>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
