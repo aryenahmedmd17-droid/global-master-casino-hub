@@ -1,0 +1,63 @@
+import { useState } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { useRouter } from "expo-router";
+
+import { BrandMark, DemoBadge, Icon, PrimaryButton, ScreenHeader, SecondaryButton } from "@/components/lucky-ui";
+import { COLORS } from "@/constants/lucky-data";
+import { ScreenContainer } from "@/components/screen-container";
+
+export default function AccountScreen() {
+  const router = useRouter();
+  const [signedIn, setSignedIn] = useState(false);
+  const [email, setEmail] = useState("demo@mastercasino.test");
+  const [notice, setNotice] = useState("");
+  return <ScreenContainer containerClassName="bg-[#080A12]" safeAreaClassName="bg-[#080A12]" edges={["top", "left", "right"]}><ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+    <ScreenHeader eyebrow="Member space" title="Profile" right={<DemoBadge small />} />
+    {signedIn ? <View style={styles.profileCard}><View style={styles.profileTop}><View style={styles.profileAvatar}><Text style={styles.profileInitial}>G</Text></View><View style={styles.profileCopy}><Text style={styles.profileName}>Demo player</Text><Text style={styles.profileEmail}>{email}</Text></View><View style={styles.verified}><Icon name="checkmark" size={14} color={COLORS.mint} /></View></View><View style={styles.profileDivider} /><View style={styles.profileStats}><View><Text style={styles.statValue}>18</Text><Text style={styles.statLabel}>Rounds played</Text></View><View><Text style={styles.statValue}>1,000</Text><Text style={styles.statLabel}>Games cataloged</Text></View><View><Text style={styles.statValue}>1,000</Text><Text style={styles.statLabel}>Virtual points</Text></View></View></View> : <View style={styles.loginCard}><View style={styles.loginMark}><BrandMark /></View><Text style={styles.loginTitle}>Enter the demo arena</Text><Text style={styles.loginDetail}>Use a fictional profile to explore every screen. No live account is created.</Text><Text style={styles.fieldLabel}>Demo email</Text><View style={styles.inputWrap}><Icon name="mail-outline" size={18} color={COLORS.dim} /><TextInput value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" style={styles.input} /></View><PrimaryButton label="Continue in demo mode" icon="arrow-forward" onPress={() => setSignedIn(true)} /><Text style={styles.formHint}>Authentication and age controls are not connected.</Text></View>}
+    <Text style={styles.sectionLabel}>HUB TOOLS</Text><View style={styles.menuCard}><MenuRow icon="shield-checkmark-outline" title="Safety & fair play" detail="Virtual points only" onPress={() => setNotice("No cash value, no wagering, no payouts. This is a UI sandbox.")} /><MenuRow icon="settings-outline" title="App preferences" detail="Motion, sound and display" onPress={() => setNotice("Preference controls are represented in this demo build.")} /><MenuRow icon="speedometer-outline" title="Admin preview" detail="Demo admin · mock review only" onPress={() => router.push("/admin" as never)} /></View>
+    {notice ? <View style={styles.noticeCard}><Icon name="information-circle-outline" size={17} color={COLORS.violetSoft} /><Text style={styles.noticeText}>{notice}</Text></View> : null}
+    <View style={styles.accountActions}>{signedIn ? <SecondaryButton label="Log out of demo" icon="log-out-outline" onPress={() => setSignedIn(false)} /> : <Pressable onPress={() => setSignedIn(true)}><Text style={styles.registerLink}>Create a demo profile</Text></Pressable>}</View>
+    <View style={styles.footer}><Icon name="information-circle-outline" size={16} color={COLORS.dim} /><Text style={styles.footerText}>Production authentication, payments and age verification are not connected.</Text></View>
+  </ScrollView></ScreenContainer>;
+}
+
+function MenuRow({ icon, title, detail, onPress }: { icon: keyof typeof import("@expo/vector-icons").Ionicons.glyphMap; title: string; detail: string; onPress: () => void }) {
+  return <Pressable style={styles.menuRow} onPress={onPress}><View style={styles.menuIcon}><Icon name={icon} size={18} color={COLORS.violetSoft} /></View><View style={styles.menuCopy}><Text style={styles.menuTitle}>{title}</Text><Text style={styles.menuDetail}>{detail}</Text></View><Icon name="chevron-forward" size={17} color={COLORS.dim} /></Pressable>;
+}
+
+const styles = StyleSheet.create({
+  content: { paddingHorizontal: 20, paddingTop: 19, paddingBottom: 34 },
+  loginCard: { backgroundColor: COLORS.panel, borderRadius: 23, borderWidth: 1, borderColor: COLORS.line, padding: 18 },
+  loginMark: { alignItems: "center", marginBottom: 16 },
+  loginTitle: { color: COLORS.text, fontSize: 21, fontWeight: "900", textAlign: "center" },
+  loginDetail: { color: COLORS.muted, fontSize: 12, lineHeight: 18, textAlign: "center", marginTop: 7, marginBottom: 22 },
+  fieldLabel: { color: COLORS.muted, fontSize: 11, fontWeight: "800", marginBottom: 8, marginTop: 12 },
+  inputWrap: { height: 51, borderRadius: 14, borderWidth: 1, borderColor: COLORS.line, backgroundColor: COLORS.panelRaised, flexDirection: "row", alignItems: "center", paddingHorizontal: 13, gap: 9, marginBottom: 16 },
+  input: { flex: 1, color: COLORS.text, fontSize: 13 },
+  formHint: { color: COLORS.dim, fontSize: 10, textAlign: "center", marginTop: 11 },
+  profileCard: { backgroundColor: COLORS.panel, borderRadius: 23, padding: 18, borderWidth: 1, borderColor: COLORS.line },
+  profileTop: { flexDirection: "row", alignItems: "center" },
+  profileAvatar: { width: 52, height: 52, borderRadius: 18, backgroundColor: COLORS.violet, alignItems: "center", justifyContent: "center", marginRight: 12 },
+  profileInitial: { color: COLORS.white, fontSize: 23, fontWeight: "900" },
+  profileCopy: { flex: 1 },
+  profileName: { color: COLORS.text, fontWeight: "900", fontSize: 16 },
+  profileEmail: { color: COLORS.muted, fontSize: 11, marginTop: 4 },
+  verified: { width: 26, height: 26, borderRadius: 9, backgroundColor: "#173A35", alignItems: "center", justifyContent: "center" },
+  profileDivider: { height: 1, backgroundColor: COLORS.line, marginVertical: 17 },
+  profileStats: { flexDirection: "row", justifyContent: "space-between" },
+  statValue: { color: COLORS.text, fontSize: 16, fontWeight: "900" },
+  statLabel: { color: COLORS.dim, fontSize: 10, marginTop: 4 },
+  sectionLabel: { color: COLORS.dim, fontSize: 10, fontWeight: "900", letterSpacing: 1.1, marginTop: 26, marginBottom: 11 },
+  menuCard: { backgroundColor: COLORS.panel, borderRadius: 21, paddingHorizontal: 14, borderWidth: 1, borderColor: COLORS.line },
+  menuRow: { minHeight: 69, flexDirection: "row", alignItems: "center", borderBottomWidth: 1, borderBottomColor: COLORS.line, gap: 11 },
+  menuIcon: { width: 34, height: 34, borderRadius: 11, backgroundColor: "#2B2850", alignItems: "center", justifyContent: "center" },
+  menuCopy: { flex: 1 },
+  menuTitle: { color: COLORS.text, fontSize: 12, fontWeight: "800" },
+  menuDetail: { color: COLORS.dim, fontSize: 10, marginTop: 3 },
+  noticeCard: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: "#201E3B", borderRadius: 15, borderWidth: 1, borderColor: "#3C376C", padding: 12, marginTop: 10 },
+  noticeText: { color: COLORS.violetSoft, fontSize: 11, lineHeight: 16, flex: 1 },
+  accountActions: { marginTop: 17 },
+  registerLink: { color: COLORS.violetSoft, textAlign: "center", fontSize: 12, fontWeight: "800", padding: 8 },
+  footer: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7, marginTop: 22 },
+  footerText: { color: COLORS.dim, fontSize: 10, textAlign: "center", flexShrink: 1 },
+});
