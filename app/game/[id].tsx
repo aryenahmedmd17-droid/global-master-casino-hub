@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { DemoBadge, Icon, PrimaryButton, SecondaryButton } from "@/components/lucky-ui";
@@ -18,7 +18,21 @@ export default function GameDetailScreen() {
   const [playing, setPlaying] = useState(false);
   const [result, setResult] = useState<"win" | "loss" | "insufficient" | null>(null);
   const [net, setNet] = useState(0);
+  const [crashLive, setCrashLive] = useState("1.00");
+  const [reels, setReels] = useState(["7", "★", "◆"]);
+  const [wheelValue, setWheelValue] = useState("JACK");
+  const [fishHit, setFishHit] = useState(false);
   const category = CATEGORY_META[game.category];
+  useEffect(() => {
+    if (!playing) return;
+    if (game.category !== "crash") return;
+    let step = 0;
+    const timer = setInterval(() => {
+      step += 1;
+      setCrashLive((1 + step * 0.14).toFixed(2));
+    }, 80);
+    return () => clearInterval(timer);
+  }, [game.category, playing]);
   const play = () => {
     if (playing) return;
     const round = playRound(game.category, stake);
@@ -31,6 +45,19 @@ export default function GameDetailScreen() {
     setMultiplier(round.won ? `${round.multiplier.toFixed(2)}x` : "0.00x");
     setResult(round.won ? "win" : "loss");
     setNet(round.net);
+    if (game.category === "slots") {
+      const symbols = round.won ? ["7", "7", "7"] : ["7", "★", "◆"];
+      setReels(["◈", "●", "♠"]);
+      setTimeout(() => setReels(symbols), 520);
+    } else if (game.category === "table") {
+      setWheelValue("SPIN");
+      setTimeout(() => setWheelValue(round.won ? "WIN" : "MISS"), 520);
+    } else if (game.category === "fishing") {
+      setFishHit(false);
+      setTimeout(() => setFishHit(round.won), 520);
+    } else {
+      setCrashLive("1.00");
+    }
     setTimeout(() => {
       setPlayed(true);
       setPlaying(false);
@@ -39,7 +66,37 @@ export default function GameDetailScreen() {
   return <ScreenContainer containerClassName="bg-[#080A12]" safeAreaClassName="bg-[#080A12]" edges={["top", "left", "right", "bottom"]}><ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
     <View style={styles.topBar}><Pressable onPress={() => router.back()} style={styles.back}><Icon name="arrow-back" size={20} color={COLORS.text} /></Pressable><DemoBadge small /><View style={{ width: 42 }} /></View>
     <View style={[styles.hero, { borderColor: `${game.accent}66` }]}><View style={[styles.heroIcon, { backgroundColor: `${game.accent}22` }]}><Icon name={game.icon as keyof typeof import("@expo/vector-icons").Ionicons.glyphMap} size={31} color={game.accent} /></View><Text style={styles.heroTitle}>{game.name}</Text><Text style={styles.heroCategory}>{category.label.toUpperCase()} · SIMULATED</Text><Text style={styles.heroDetail}>{game.description}</Text></View>
-    {game.category === "crash" ? <View style={styles.chartCard}><View style={styles.chartTop}><View><Text style={styles.chartLabel}>LIVE DEMO CURVE</Text><Text style={[styles.chartValue, { color: game.accent }]}>{played ? multiplier : "1.00x"}</Text></View><View style={styles.openPill}><View style={styles.openDot} /><Text style={styles.openText}>SIMULATION</Text></View></View><View style={styles.chart}><View style={[styles.chartRise, { borderColor: game.accent }]} /><View style={styles.chartGridLine} /><View style={[styles.chartDot, { backgroundColor: game.accent }]} /></View><Text style={styles.chartHint}>A visual curve only. No wager, cash value or payout exists.</Text></View> : <View style={styles.previewCard}><Text style={styles.previewLabel}>DEMO PREVIEW</Text><View style={styles.previewIcons}><View style={[styles.previewToken, { backgroundColor: `${game.accent}22` }]}><Icon name={game.icon as keyof typeof import("@expo/vector-icons").Ionicons.glyphMap} size={28} color={game.accent} /></View><Icon name="add" size={18} color={COLORS.dim} /><View style={styles.previewToken}><Text style={styles.previewQuestion}>?</Text></View><Icon name="add" size={18} color={COLORS.dim} /><View style={[styles.previewToken, { backgroundColor: "#2B2457" }]}><Icon name="sparkles" size={27} color={COLORS.violetSoft} /></View></View><Text style={styles.previewHint}>Tap the button to simulate a fictional result.</Text></View>}
+    {game.category === "crash" ? (
+      <View style={styles.chartCard}>
+        <View style={styles.chartTop}>
+          <View><Text style={styles.chartLabel}>LIVE DEMO CURVE</Text><Text style={[styles.chartValue, { color: game.accent }]}>{playing ? `${crashLive}x` : played ? multiplier : "1.00x"}</Text></View>
+          <View style={styles.openPill}><View style={styles.openDot} /><Text style={styles.openText}>{playing ? "RUNNING" : "SIMULATION"}</Text></View>
+        </View>
+        <View style={styles.chart}><View style={[styles.chartRise, { borderColor: game.accent }]} /><View style={styles.chartGridLine} /><View style={[styles.chartDot, { backgroundColor: game.accent }]} /></View>
+        <Text style={styles.chartHint}>Virtual curve only. No real wager, cash value or payout exists.</Text>
+      </View>
+    ) : game.category === "slots" ? (
+      <View style={styles.previewCard}>
+        <Text style={styles.previewLabel}>LUCKY REELS</Text>
+        <View style={styles.reelRow}>{reels.map((symbol, index) => <View key={index} style={[styles.reel, playing && styles.reelSpinning]}><Text style={styles.reelSymbol}>{symbol}</Text></View>)}</View>
+        <Text style={styles.previewHint}>{playing ? "Reels spinning..." : "Tap start to spin the virtual reels."}</Text>
+      </View>
+    ) : game.category === "table" ? (
+      <View style={styles.previewCard}>
+        <Text style={styles.previewLabel}>FORTUNE TABLE</Text>
+        <View style={[styles.wheel, playing && styles.wheelSpinning]}><View style={styles.wheelInner}><Text style={styles.wheelText}>{wheelValue}</Text></View></View>
+        <Text style={styles.previewHint}>{playing ? "Wheel in motion..." : "Tap start to spin the virtual wheel."}</Text>
+      </View>
+    ) : (
+      <View style={styles.previewCard}>
+        <Text style={styles.previewLabel}>ARCADE CATCH</Text>
+        <View style={styles.fishingLane}>
+          <View style={[styles.fish, { backgroundColor: `${game.accent}33`, borderColor: game.accent }]}><Icon name="fish" size={34} color={game.accent} /></View>
+          {fishHit ? <View style={styles.catchBadge}><Icon name="checkmark" size={16} color={COLORS.ink} /></View> : null}
+        </View>
+        <Text style={styles.previewHint}>{playing ? "Casting..." : fishHit ? "Virtual catch secured." : "Tap start to cast in the arcade."}</Text>
+      </View>
+    )}
     {played ? <View style={[styles.resultCard, result === "loss" && styles.resultLoss, result === "insufficient" && styles.resultNeutral]}><Icon name={result === "win" ? "checkmark-circle" : result === "loss" ? "close-circle" : "alert-circle"} size={21} color={result === "win" ? COLORS.mint : result === "loss" ? COLORS.coral : COLORS.amber} /><View style={styles.resultCopy}><Text style={[styles.resultTitle, { color: result === "win" ? COLORS.mint : result === "loss" ? COLORS.coral : COLORS.amber }]}>{result === "win" ? "Virtual win" : result === "loss" ? "Virtual loss" : "Insufficient virtual points"}</Text><Text style={styles.resultText}>{result === "insufficient" ? "Choose a smaller stake or add free demo points." : `Round ${multiplier} · ${net >= 0 ? "+" : ""}${net.toLocaleString("en-US")} VP net`}</Text></View></View> : null}
     <View style={styles.infoRow}><View><Text style={styles.infoLabel}>CATALOG</Text><Text style={styles.infoValue}>{game.players}</Text></View><View><Text style={styles.infoLabel}>BALANCE</Text><Text style={styles.infoValue}>{formatPoints(points)}</Text></View><View><Text style={styles.infoLabel}>STATUS</Text><Text style={[styles.infoValue, { color: COLORS.mint }]}>OPEN</Text></View></View>
     <View style={styles.stakeRow}>{[25, 50, 100].map((amount) => <Pressable key={amount} onPress={() => { setStake(amount); setPlayed(false); setResult(null); }} style={[styles.stakeChip, stake === amount && styles.stakeChipActive]}><Text style={[styles.stakeText, stake === amount && styles.stakeTextActive]}>{amount} VP</Text></Pressable>)}</View>
@@ -74,6 +131,17 @@ const styles = StyleSheet.create({
   previewToken: { width: 54, height: 54, borderRadius: 17, backgroundColor: COLORS.panelRaised, alignItems: "center", justifyContent: "center" },
   previewQuestion: { color: COLORS.violetSoft, fontSize: 25, fontWeight: "900" },
   previewHint: { color: COLORS.muted, fontSize: 11, marginTop: 13 },
+  reelRow: { flexDirection: "row", gap: 8, marginTop: 14 },
+  reel: { width: 70, height: 78, borderRadius: 16, borderWidth: 1, borderColor: COLORS.line, backgroundColor: COLORS.panelRaised, alignItems: "center", justifyContent: "center" },
+  reelSpinning: { borderColor: COLORS.violet, backgroundColor: "#2A2451" },
+  reelSymbol: { color: COLORS.text, fontSize: 34, fontWeight: "900" },
+  wheel: { width: 118, height: 118, borderRadius: 59, borderWidth: 8, borderColor: "#3E336C", backgroundColor: COLORS.violet, alignItems: "center", justifyContent: "center", marginTop: 14 },
+  wheelSpinning: { borderColor: COLORS.amber },
+  wheelInner: { width: 82, height: 82, borderRadius: 41, backgroundColor: "#171A31", borderWidth: 2, borderColor: COLORS.violetSoft, alignItems: "center", justifyContent: "center" },
+  wheelText: { color: COLORS.white, fontSize: 15, fontWeight: "900" },
+  fishingLane: { width: "100%", height: 92, borderRadius: 18, borderWidth: 1, borderColor: "#20505B", backgroundColor: "#0C2532", marginTop: 14, alignItems: "center", justifyContent: "center", overflow: "hidden" },
+  fish: { width: 74, height: 62, borderRadius: 31, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  catchBadge: { position: "absolute", right: 28, top: 18, width: 28, height: 28, borderRadius: 14, backgroundColor: COLORS.mint, alignItems: "center", justifyContent: "center" },
   resultCard: { flexDirection: "row", alignItems: "center", gap: 9, backgroundColor: "#15392F", borderWidth: 1, borderColor: "#286756", borderRadius: 17, padding: 13, marginTop: 12 },
   resultLoss: { backgroundColor: "#3A2028", borderColor: "#74404D" },
   resultNeutral: { backgroundColor: "#302A22", borderColor: "#6A4F2F" },
