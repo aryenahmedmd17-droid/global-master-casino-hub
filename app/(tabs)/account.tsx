@@ -8,15 +8,46 @@ import { COLORS } from "@/constants/lucky-data";
 import { ScreenContainer } from "@/components/screen-container";
 import { useVirtualWallet, VIRTUAL_ENVIRONMENTS } from "@/lib/virtual-wallet";
 
+type DemoAccount = {
+  id: string;
+  phone: string;
+  passwordHash: string;
+  name: string;
+};
+
+async function hashPassword(value: string) {
+  if (typeof window !== "undefined" && window.crypto?.subtle) {
+    const bytes = await window.crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+    return Array.from(new Uint8Array(bytes)).map((item) => item.toString(16).padStart(2, "0")).join("");
+  }
+  let hash = 0;
+  for (let index = 0; index < value.length; index += 1) hash = ((hash << 5) - hash + value.charCodeAt(index)) | 0;
+  return `demo-${Math.abs(hash).toString(16)}`;
+}
+
+async function readDemoAccounts(): Promise<DemoAccount[]> {
+  const saved = await AsyncStorage.getItem("gmch.demo-accounts.v1");
+  if (!saved) return [];
+  try {
+    return JSON.parse(saved) as DemoAccount[];
+  } catch {
+    return [];
+  }
+}
+
 export default function AccountScreen() {
   const router = useRouter();
-  const { environment, setEnvironment, roundsPlayed, roundsWon, resetEnvironment } = useVirtualWallet();
+  const { environment, setEnvironment, roundsPlayed, roundsWon, resetEnvironment, accountId, switchAccount } = useVirtualWallet();
   const [signedIn, setSignedIn] = useState(false);
-  const [email, setEmail] = useState("demo@mastercasino.test");
+  const [email, setEmail] = useState("");
   const [notice, setNotice] = useState("");
   const [guestName, setGuestName] = useState("Guest player");
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [motionEnabled, setMotionEnabled] = useState(true);
+  const [authMode, setAuthMode] = useState<"login" | "create">("login");
+  const [phone, setPhone] = useState("");
+  const [password, setPassword] = useState("");
+  const [displayName, setDisplayName] = useState("");
   useEffect(() => {
     AsyncStorage.getItem("gmch.guest-profile").then((saved) => {
       if (saved) {
@@ -27,6 +58,22 @@ export default function AccountScreen() {
       }
     });
   }, []);
+  useEffect(() => {
+    if (accountId === "guest") {
+      setSignedIn(false);
+      return;
+    }
+    readDemoAccounts().then((accounts) => {
+      const account = accounts.find((item) => item.id === accountId);
+      if (account) {
+        setSignedIn(true);
+        setGuestName(account.name);
+        setDisplayName(account.name);
+        setPhone(account.phone);
+        setEmail(account.phone);
+      }
+    });
+  }, [accountId]);
   useEffect(() => {
     if (typeof window === "undefined") return;
     const params = new URL(window.location.href).searchParams;
@@ -43,14 +90,65 @@ export default function AccountScreen() {
     await AsyncStorage.setItem("gmch.guest-profile", JSON.stringify({ name }));
     setSignedIn(true);
   };
+  const loginDemoAccount = async () => {
+    const normalizedPhone = phone.replace(/\D/g, "");
+    if (normalizedPhone.length < 6 || password.length < 4) {
+      setNotice("Phone number and a 4-character-or-more password are required.");
+      return;
+    }
+    const accounts = await readDemoAccounts();
+    const account = accounts.find((item) => item.phone === normalizedPhone);
+    if (!account) {
+      setNotice("No demo account found for this phone number.");
+      return;
+    }
+    if (account.passwordHash !== await hashPassword(password)) {
+      setNotice("Incorrect demo password.");
+      return;
+    }
+    switchAccount(account.id);
+    setGuestName(account.name);
+    setDisplayName(account.name);
+    setEmail(account.phone);
+    setPassword("");
+    setSignedIn(true);
+    setNotice(`Logged into ${account.name}'s demo arena.`);
+  };
+  const createDemoAccount = async () => {
+    const normalizedPhone = phone.replace(/\D/g, "");
+    const name = displayName.trim();
+    if (normalizedPhone.length < 6 || password.length < 4 || name.length < 2) {
+      setNotice("Name, phone number and a 4-character-or-more password are required.");
+      return;
+    }
+    const accounts = await readDemoAccounts();
+    if (accounts.some((item) => item.phone === normalizedPhone)) {
+      setNotice("A demo account already exists for this phone number.");
+      return;
+    }
+    const account: DemoAccount = {
+      id: `demo-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      phone: normalizedPhone,
+      passwordHash: await hashPassword(password),
+      name,
+    };
+    await AsyncStorage.setItem("gmch.demo-accounts.v1", JSON.stringify([...accounts, account]));
+    switchAccount(account.id);
+    setGuestName(name);
+    setDisplayName(name);
+    setEmail(normalizedPhone);
+    setPassword("");
+    setSignedIn(true);
+    setNotice("Demo account created successfully.");
+  };
   return <ScreenContainer containerClassName="bg-[#080A12]" safeAreaClassName="bg-[#080A12]" edges={["top", "left", "right"]}><ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
     <ScreenHeader eyebrow="Member space" title="Profile" right={<DemoBadge small />} />
-    {signedIn ? <View style={styles.profileCard}><View style={styles.profileTop}><View style={styles.profileAvatar}><Text style={styles.profileInitial}>{guestName.slice(0, 1).toUpperCase()}</Text></View><View style={styles.profileCopy}><Text style={styles.profileName}>{guestName}</Text><Text style={styles.profileEmail}>{email}</Text></View><View style={styles.verified}><Icon name="checkmark" size={14} color={COLORS.mint} /></View></View><View style={styles.profileDivider} /><View style={styles.profileStats}><View><Text style={styles.statValue}>{roundsPlayed}</Text><Text style={styles.statLabel}>Rounds played</Text></View><View><Text style={styles.statValue}>{roundsWon}</Text><Text style={styles.statLabel}>Virtual wins</Text></View><View><Text style={styles.statValue}>1,000</Text><Text style={styles.statLabel}>Games cataloged</Text></View></View></View> : <View style={styles.loginCard}><View style={styles.loginMark}><BrandMark /></View><Text style={styles.loginTitle}>Enter the demo arena</Text><Text style={styles.loginDetail}>No signup needed. Enter as a guest and play with fictional virtual points.</Text><Text style={styles.fieldLabel}>Guest display name</Text><View style={styles.inputWrap}><Icon name="person-outline" size={18} color={COLORS.dim} /><TextInput value={guestName} onChangeText={setGuestName} autoCapitalize="words" style={styles.input} /></View><PrimaryButton label="Play as guest" icon="arrow-forward" onPress={enterGuestProfile} /><Text style={styles.formHint}>No real account, payment or age verification is connected.</Text></View>}
+    {signedIn ? <View style={styles.profileCard}><View style={styles.profileTop}><View style={styles.profileAvatar}><Text style={styles.profileInitial}>{guestName.slice(0, 1).toUpperCase()}</Text></View><View style={styles.profileCopy}><Text style={styles.profileName}>{guestName}</Text><Text style={styles.profileEmail}>{email}</Text></View><View style={styles.verified}><Icon name="checkmark" size={14} color={COLORS.mint} /></View></View><View style={styles.profileDivider} /><View style={styles.profileStats}><View><Text style={styles.statValue}>{roundsPlayed}</Text><Text style={styles.statLabel}>Rounds played</Text></View><View><Text style={styles.statValue}>{roundsWon}</Text><Text style={styles.statLabel}>Virtual wins</Text></View><View><Text style={styles.statValue}>1,000</Text><Text style={styles.statLabel}>Games cataloged</Text></View></View></View> : <View style={styles.loginCard}><View style={styles.loginMark}><BrandMark /></View><Text style={styles.loginTitle}>Demo player account</Text><Text style={styles.loginDetail}>Create a separate local demo account or log back in with a phone number and password.</Text><View style={styles.authSegment}><Pressable onPress={() => setAuthMode("login")} style={[styles.authSegmentButton, authMode === "login" && styles.authSegmentActive]}><Text style={[styles.authSegmentText, authMode === "login" && styles.authSegmentTextActive]}>Log in</Text></Pressable><Pressable onPress={() => setAuthMode("create")} style={[styles.authSegmentButton, authMode === "create" && styles.authSegmentActive]}><Text style={[styles.authSegmentText, authMode === "create" && styles.authSegmentTextActive]}>Create account</Text></Pressable></View>{authMode === "create" ? <><Text style={styles.fieldLabel}>Player name</Text><View style={styles.inputWrap}><Icon name="person-outline" size={18} color={COLORS.dim} /><TextInput value={displayName} onChangeText={setDisplayName} autoCapitalize="words" placeholder="Player name" placeholderTextColor={COLORS.dim} style={styles.input} /></View></> : null}<Text style={styles.fieldLabel}>Phone number</Text><View style={styles.inputWrap}><Icon name="call-outline" size={18} color={COLORS.dim} /><TextInput value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="+880..." placeholderTextColor={COLORS.dim} style={styles.input} /></View><Text style={styles.fieldLabel}>Password</Text><View style={styles.inputWrap}><Icon name="lock-closed-outline" size={18} color={COLORS.dim} /><TextInput value={password} onChangeText={setPassword} secureTextEntry placeholder="Demo password" placeholderTextColor={COLORS.dim} style={styles.input} /></View><PrimaryButton label={authMode === "create" ? "Create demo account" : "Log in"} icon="arrow-forward" onPress={authMode === "create" ? createDemoAccount : loginDemoAccount} /><SecondaryButton label="Continue as guest" icon="person-outline" onPress={enterGuestProfile} /><Text style={styles.formHint}>Local demo credentials only. No SMS, real authentication or payment connection.</Text></View>}
     <Text style={styles.sectionLabel}>HUB TOOLS</Text><View style={styles.menuCard}><MenuRow icon="shield-checkmark-outline" title="Safety & fair play" detail="Virtual points only" onPress={() => setNotice("No cash value, no wagering, no payouts. This is a UI sandbox.")} /><MenuRow icon={soundEnabled ? "volume-high-outline" : "volume-mute-outline"} title="Game sounds" detail={soundEnabled ? "On" : "Off"} onPress={() => { setSoundEnabled((current) => !current); setNotice("Game sound preference updated."); }} /><MenuRow icon={motionEnabled ? "sparkles-outline" : "pause-outline"} title="Round animations" detail={motionEnabled ? "On" : "Off"} onPress={() => { setMotionEnabled((current) => !current); setNotice("Round animation preference updated."); }} /><MenuRow icon="refresh-outline" title="Reset virtual environment" detail="Restore 1,000 VP and clear round stats" onPress={() => { resetEnvironment(); setNotice("Current demo environment reset to 1,000 VP."); }} /><MenuRow icon="speedometer-outline" title="Admin preview" detail="Demo admin · mock review only" onPress={() => router.push("/admin" as never)} /></View>
     <Text style={styles.sectionLabel}>DEMO ENVIRONMENTS</Text>
     <View style={styles.environmentCard}>{VIRTUAL_ENVIRONMENTS.map((item) => { const active = environment === item.id; return <Pressable key={item.id} onPress={() => { setEnvironment(item.id); setNotice(`${item.label} activated — this profile has a separate virtual balance.`); }} style={[styles.environmentRow, active && styles.environmentRowActive]}><View style={styles.environmentIcon}><Icon name={active ? "checkmark-circle" : "layers-outline"} size={18} color={active ? COLORS.mint : COLORS.violetSoft} /></View><View style={styles.menuCopy}><Text style={styles.menuTitle}>{item.label}</Text><Text style={styles.menuDetail}>{item.detail}</Text></View>{active ? <Text style={styles.activeText}>ACTIVE</Text> : null}</Pressable>; })}</View>
     {notice ? <View style={styles.noticeCard}><Icon name="information-circle-outline" size={17} color={COLORS.violetSoft} /><Text style={styles.noticeText}>{notice}</Text></View> : null}
-    <View style={styles.accountActions}>{signedIn ? <SecondaryButton label="Log out of demo" icon="log-out-outline" onPress={() => setSignedIn(false)} /> : <Pressable onPress={() => setSignedIn(true)}><Text style={styles.registerLink}>Create a demo profile</Text></Pressable>}</View>
+    <View style={styles.accountActions}>{signedIn ? <SecondaryButton label="Log out of demo" icon="log-out-outline" onPress={() => { switchAccount("guest"); setSignedIn(false); setPassword(""); setNotice("Logged out of this demo account."); }} /> : null}</View>
     <View style={styles.footer}><Icon name="information-circle-outline" size={16} color={COLORS.dim} /><Text style={styles.footerText}>Production authentication, payments and age verification are not connected.</Text></View>
   </ScrollView></ScreenContainer>;
 }
@@ -69,6 +167,11 @@ const styles = StyleSheet.create({
   inputWrap: { height: 51, borderRadius: 14, borderWidth: 1, borderColor: COLORS.line, backgroundColor: COLORS.panelRaised, flexDirection: "row", alignItems: "center", paddingHorizontal: 13, gap: 9, marginBottom: 16 },
   input: { flex: 1, color: COLORS.text, fontSize: 13 },
   formHint: { color: COLORS.dim, fontSize: 10, textAlign: "center", marginTop: 11 },
+  authSegment: { flexDirection: "row", backgroundColor: COLORS.panelRaised, borderRadius: 13, padding: 4, marginTop: 14 },
+  authSegmentButton: { flex: 1, minHeight: 40, borderRadius: 10, alignItems: "center", justifyContent: "center" },
+  authSegmentActive: { backgroundColor: "#30275B" },
+  authSegmentText: { color: COLORS.muted, fontSize: 11, fontWeight: "900" },
+  authSegmentTextActive: { color: COLORS.violetSoft },
   profileCard: { backgroundColor: COLORS.panel, borderRadius: 23, padding: 18, borderWidth: 1, borderColor: COLORS.line },
   profileTop: { flexDirection: "row", alignItems: "center" },
   profileAvatar: { width: 52, height: 52, borderRadius: 18, backgroundColor: COLORS.violet, alignItems: "center", justifyContent: "center", marginRight: 12 },

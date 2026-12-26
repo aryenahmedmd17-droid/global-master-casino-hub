@@ -27,6 +27,8 @@ type WalletContextValue = {
   ready: boolean;
   roundsPlayed: number;
   roundsWon: number;
+  accountId: string;
+  switchAccount: (accountId: string) => void;
   environment: VirtualEnvironment;
   setEnvironment: (environment: VirtualEnvironment) => void;
   playRound: (category: CasinoCategory, stake: number) => RoundResult | null;
@@ -44,7 +46,8 @@ export const VIRTUAL_ENVIRONMENTS: Array<{ id: VirtualEnvironment; label: string
 ];
 
 const ENVIRONMENT_KEY = "gmch.virtual-environment.v1";
-const walletStorageKey = (environment: VirtualEnvironment) => `gmch.virtual-wallet.${environment}.v1`;
+const ACCOUNT_KEY = "gmch.current-account.v1";
+const walletStorageKey = (environment: VirtualEnvironment, accountId: string) => `gmch.virtual-wallet.${accountId}.${environment}.v1`;
 const initialActivity: VirtualActivity[] = ACTIVITY.map((item) => ({
   ...item,
   accent: item.accent === "#46E0B0" ? "mint" : item.accent === "#FF7895" ? "coral" : "violetSoft",
@@ -60,9 +63,10 @@ export function VirtualWalletProvider({ children }: { children: ReactNode }) {
   const [roundsWon, setRoundsWon] = useState(0);
   const [ready, setReady] = useState(false);
   const [environment, setEnvironmentState] = useState<VirtualEnvironment>("local");
+  const [accountId, setAccountId] = useState("guest");
 
   useEffect(() => {
-    AsyncStorage.getItem(ENVIRONMENT_KEY).then((saved) => {
+    Promise.all([AsyncStorage.getItem(ENVIRONMENT_KEY), AsyncStorage.getItem(ACCOUNT_KEY)]).then(([saved, savedAccount]) => {
       let queryEnvironment: string | null = null;
       if (typeof window !== "undefined") {
         queryEnvironment = new URL(window.location.href).searchParams.get("env");
@@ -71,13 +75,14 @@ export function VirtualWalletProvider({ children }: { children: ReactNode }) {
       const next: VirtualEnvironment =
         candidate === "beta" || candidate === "user" ? candidate : "local";
       setEnvironmentState(next);
+      setAccountId(savedAccount || "guest");
       setReady(true);
     });
   }, []);
 
   useEffect(() => {
     if (!ready) return;
-    AsyncStorage.getItem(walletStorageKey(environment)).then((saved) => {
+    AsyncStorage.getItem(walletStorageKey(environment, accountId)).then((saved) => {
       if (saved) {
         try {
           const parsed = JSON.parse(saved) as { points?: number; activity?: VirtualActivity[] };
@@ -98,13 +103,19 @@ export function VirtualWalletProvider({ children }: { children: ReactNode }) {
         setRoundsWon(0);
       }
     });
-  }, [environment, ready]);
+  }, [environment, ready, accountId]);
 
   useEffect(() => {
     if (!ready) return;
     AsyncStorage.setItem(ENVIRONMENT_KEY, environment).catch(() => {});
-    AsyncStorage.setItem(walletStorageKey(environment), JSON.stringify({ points, activity, roundsPlayed, roundsWon })).catch(() => {});
-  }, [activity, environment, points, ready, roundsPlayed, roundsWon]);
+    AsyncStorage.setItem(walletStorageKey(environment, accountId), JSON.stringify({ points, activity, roundsPlayed, roundsWon })).catch(() => {});
+  }, [accountId, activity, environment, points, ready, roundsPlayed, roundsWon]);
+
+  const switchAccount = useCallback((nextAccountId: string) => {
+    if (!nextAccountId) return;
+    setAccountId(nextAccountId);
+    AsyncStorage.setItem(ACCOUNT_KEY, nextAccountId).catch(() => {});
+  }, []);
 
   const setEnvironment = useCallback((next: VirtualEnvironment) => {
     if (next === environment) return;
@@ -128,13 +139,13 @@ export function VirtualWalletProvider({ children }: { children: ReactNode }) {
 
   const claimDailyReward = useCallback(async () => {
     const today = new Date().toISOString().slice(0, 10);
-    const savedKey = `${walletStorageKey(environment)}.daily`;
+    const savedKey = `${walletStorageKey(environment, accountId)}.daily`;
     const lastClaim = await AsyncStorage.getItem(savedKey);
     if (lastClaim === today) return false;
     await AsyncStorage.setItem(savedKey, today);
     addVirtualPoints(250, "Daily demo reward");
     return true;
-  }, [addVirtualPoints, environment]);
+  }, [accountId, addVirtualPoints, environment]);
 
   const playRound = useCallback((category: CasinoCategory, stake: number): RoundResult | null => {
     if (!Number.isFinite(stake) || stake <= 0 || points < stake) return null;
@@ -171,7 +182,7 @@ export function VirtualWalletProvider({ children }: { children: ReactNode }) {
     setRoundsWon(0);
   }, []);
 
-  const value = useMemo(() => ({ points, activity, ready, roundsPlayed, roundsWon, environment, setEnvironment, playRound, addVirtualPoints, claimDailyReward, resetEnvironment }), [points, activity, ready, roundsPlayed, roundsWon, environment, setEnvironment, playRound, addVirtualPoints, claimDailyReward, resetEnvironment]);
+  const value = useMemo(() => ({ points, activity, ready, roundsPlayed, roundsWon, accountId, switchAccount, environment, setEnvironment, playRound, addVirtualPoints, claimDailyReward, resetEnvironment }), [points, activity, ready, roundsPlayed, roundsWon, accountId, switchAccount, environment, setEnvironment, playRound, addVirtualPoints, claimDailyReward, resetEnvironment]);
   return <WalletContext.Provider value={value}>{children}</WalletContext.Provider>;
 }
 
