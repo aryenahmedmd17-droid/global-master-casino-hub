@@ -58,7 +58,13 @@ export function VirtualWalletProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     AsyncStorage.getItem(ENVIRONMENT_KEY).then((saved) => {
-      const next = saved === "beta" || saved === "user" ? saved : "local";
+      let queryEnvironment: string | null = null;
+      if (typeof window !== "undefined") {
+        queryEnvironment = new URL(window.location.href).searchParams.get("env");
+      }
+      const candidate = queryEnvironment ?? saved;
+      const next: VirtualEnvironment =
+        candidate === "beta" || candidate === "user" ? candidate : "local";
       setEnvironmentState(next);
       setReady(true);
     });
