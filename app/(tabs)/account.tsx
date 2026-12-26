@@ -5,9 +5,11 @@ import { useRouter } from "expo-router";
 import { BrandMark, DemoBadge, Icon, PrimaryButton, ScreenHeader, SecondaryButton } from "@/components/lucky-ui";
 import { COLORS } from "@/constants/lucky-data";
 import { ScreenContainer } from "@/components/screen-container";
+import { useVirtualWallet, VIRTUAL_ENVIRONMENTS } from "@/lib/virtual-wallet";
 
 export default function AccountScreen() {
   const router = useRouter();
+  const { environment, setEnvironment } = useVirtualWallet();
   const [signedIn, setSignedIn] = useState(false);
   const [email, setEmail] = useState("demo@mastercasino.test");
   const [notice, setNotice] = useState("");
@@ -15,6 +17,8 @@ export default function AccountScreen() {
     <ScreenHeader eyebrow="Member space" title="Profile" right={<DemoBadge small />} />
     {signedIn ? <View style={styles.profileCard}><View style={styles.profileTop}><View style={styles.profileAvatar}><Text style={styles.profileInitial}>G</Text></View><View style={styles.profileCopy}><Text style={styles.profileName}>Demo player</Text><Text style={styles.profileEmail}>{email}</Text></View><View style={styles.verified}><Icon name="checkmark" size={14} color={COLORS.mint} /></View></View><View style={styles.profileDivider} /><View style={styles.profileStats}><View><Text style={styles.statValue}>18</Text><Text style={styles.statLabel}>Rounds played</Text></View><View><Text style={styles.statValue}>1,000</Text><Text style={styles.statLabel}>Games cataloged</Text></View><View><Text style={styles.statValue}>1,000</Text><Text style={styles.statLabel}>Virtual points</Text></View></View></View> : <View style={styles.loginCard}><View style={styles.loginMark}><BrandMark /></View><Text style={styles.loginTitle}>Enter the demo arena</Text><Text style={styles.loginDetail}>Use a fictional profile to explore every screen. No live account is created.</Text><Text style={styles.fieldLabel}>Demo email</Text><View style={styles.inputWrap}><Icon name="mail-outline" size={18} color={COLORS.dim} /><TextInput value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" style={styles.input} /></View><PrimaryButton label="Continue in demo mode" icon="arrow-forward" onPress={() => setSignedIn(true)} /><Text style={styles.formHint}>Authentication and age controls are not connected.</Text></View>}
     <Text style={styles.sectionLabel}>HUB TOOLS</Text><View style={styles.menuCard}><MenuRow icon="shield-checkmark-outline" title="Safety & fair play" detail="Virtual points only" onPress={() => setNotice("No cash value, no wagering, no payouts. This is a UI sandbox.")} /><MenuRow icon="settings-outline" title="App preferences" detail="Motion, sound and display" onPress={() => setNotice("Preference controls are represented in this demo build.")} /><MenuRow icon="speedometer-outline" title="Admin preview" detail="Demo admin · mock review only" onPress={() => router.push("/admin" as never)} /></View>
+    <Text style={styles.sectionLabel}>DEMO ENVIRONMENTS</Text>
+    <View style={styles.environmentCard}>{VIRTUAL_ENVIRONMENTS.map((item) => { const active = environment === item.id; return <Pressable key={item.id} onPress={() => { setEnvironment(item.id); setNotice(`${item.label} activated — this profile has a separate virtual balance.`); }} style={[styles.environmentRow, active && styles.environmentRowActive]}><View style={styles.environmentIcon}><Icon name={active ? "checkmark-circle" : "layers-outline"} size={18} color={active ? COLORS.mint : COLORS.violetSoft} /></View><View style={styles.menuCopy}><Text style={styles.menuTitle}>{item.label}</Text><Text style={styles.menuDetail}>{item.detail}</Text></View>{active ? <Text style={styles.activeText}>ACTIVE</Text> : null}</Pressable>; })}</View>
     {notice ? <View style={styles.noticeCard}><Icon name="information-circle-outline" size={17} color={COLORS.violetSoft} /><Text style={styles.noticeText}>{notice}</Text></View> : null}
     <View style={styles.accountActions}>{signedIn ? <SecondaryButton label="Log out of demo" icon="log-out-outline" onPress={() => setSignedIn(false)} /> : <Pressable onPress={() => setSignedIn(true)}><Text style={styles.registerLink}>Create a demo profile</Text></Pressable>}</View>
     <View style={styles.footer}><Icon name="information-circle-outline" size={16} color={COLORS.dim} /><Text style={styles.footerText}>Production authentication, payments and age verification are not connected.</Text></View>
@@ -54,6 +58,11 @@ const styles = StyleSheet.create({
   menuCopy: { flex: 1 },
   menuTitle: { color: COLORS.text, fontSize: 12, fontWeight: "800" },
   menuDetail: { color: COLORS.dim, fontSize: 10, marginTop: 3 },
+  environmentCard: { backgroundColor: COLORS.panel, borderRadius: 21, paddingHorizontal: 14, borderWidth: 1, borderColor: COLORS.line },
+  environmentRow: { minHeight: 69, flexDirection: "row", alignItems: "center", borderBottomWidth: 1, borderBottomColor: COLORS.line, gap: 11 },
+  environmentRowActive: { backgroundColor: "#17252B", marginHorizontal: -7, paddingHorizontal: 7, borderRadius: 13 },
+  environmentIcon: { width: 34, height: 34, borderRadius: 11, backgroundColor: "#2B2850", alignItems: "center", justifyContent: "center" },
+  activeText: { color: COLORS.mint, fontSize: 8, fontWeight: "900", letterSpacing: 0.8 },
   noticeCard: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: "#201E3B", borderRadius: 15, borderWidth: 1, borderColor: "#3C376C", padding: 12, marginTop: 10 },
   noticeText: { color: COLORS.violetSoft, fontSize: 11, lineHeight: 16, flex: 1 },
   accountActions: { marginTop: 17 },
